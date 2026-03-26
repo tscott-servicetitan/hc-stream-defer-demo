@@ -1,0 +1,7 @@
+services:
+  graphql:
+    build: .
+    ports:
+      - "5095:8080"
+    environment:
+      - ASPNETCORE_ENVIRONMENT=Development
