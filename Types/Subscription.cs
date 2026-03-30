@@ -1,6 +1,6 @@
 ﻿namespace StreamAndDefer.Types;
 
-[SubscriptionType]
+// [SubscriptionType]
 public static class Subscription
 {
     [Subscribe]

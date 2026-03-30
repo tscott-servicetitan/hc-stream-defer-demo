@@ -1,9 +1,31 @@
 # StreamAndDefer
 
-A .NET 8 GraphQL API demo built with [Hot Chocolate](https://chillicream.com/docs/hotchocolate) that showcases the `@defer` and `@stream` directives — enabling incremental, streaming responses from a GraphQL server.
+A .NET 8 GraphQL API demo built with [Hot Chocolate](https://chillicream.com/docs/hotchocolate) that showcases the `@defer` and `@stream` directives — and demonstrates a potential bug where the scoped `IServiceProvider` is disposed before `IAsyncEnumerable` resolvers finish executing when using `@stream`.
+
+## The Issue: Disposed Service Provider with `@stream` and `IAsyncEnumerable`
+
+When a resolver returns `IAsyncEnumerable<T>` and the client uses the `@stream` directive, the scoped `IServiceProvider` (and its scoped services) is disposed **before the resolver is even executed**. This means any scoped service injected via `[Service]` into the resolver will already be in a disposed state when the resolver begins running.
+
+This can be reproduced with the following query:
+
+```graphql
+query DeferAndStream {
+  book {
+    title
+    streamedMessages @stream {
+      message
+    }
+  }
+}
+```
+
+The `GetStreamedMessagesAsync` resolver on `Book` accepts a scoped `SomeService` via `[Service]` injection. `SomeService` implements `IDisposable` and tracks its own disposal state. When the query executes, the streamed messages will report `IsDisposed: True`, showing that the service provider scope was already torn down before the resolver began executing.
+
+This repository serves as a minimal reproduction case for this potential bug/regression in the Hot Chocolate SDK.
 
 ## What It Demonstrates
 
+- **Disposed service provider during `@stream`** — Scoped services are disposed before `IAsyncEnumerable` resolvers complete
 - **`@defer`** — Defer expensive fields so the client gets the initial response immediately, with deferred data arriving as patches
 - **`@stream`** — Stream list items incrementally as they become available via async enumerables
 - **Subscriptions** — Real-time updates using in-memory topic-based pub/sub
